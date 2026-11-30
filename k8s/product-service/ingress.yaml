@@ -1,11 +1,19 @@
-# Expose product-service sur Internet : http://product-service.check-consulting.net (via Traefik).
+# Expose product-service sur Internet : https://product-service.check-consulting.net (via Traefik).
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: product-service
   namespace: appfouzia
+  annotations:
+    # cert-manager génère automatiquement un certificat HTTPS Let's Encrypt pour ce domaine.
+    cert-manager.io/cluster-issuer: letsencrypt
 spec:
   ingressClassName: traefik
+  # Certificat HTTPS, stocké par cert-manager dans le Secret product-service-tls.
+  tls:
+    - hosts:
+        - product-service.check-consulting.net
+      secretName: product-service-tls
   rules:
     - host: product-service.check-consulting.net
       http:

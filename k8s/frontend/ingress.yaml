@@ -1,11 +1,19 @@
-# Expose frontend sur Internet : http://frontend.check-consulting.net (via Traefik).
+# Expose frontend sur Internet : https://frontend.check-consulting.net (via Traefik).
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: frontend
   namespace: appfouzia
+  annotations:
+    # cert-manager génère automatiquement un certificat HTTPS Let's Encrypt pour ce domaine.
+    cert-manager.io/cluster-issuer: letsencrypt
 spec:
   ingressClassName: traefik
+  # Certificat HTTPS, stocké par cert-manager dans le Secret frontend-tls.
+  tls:
+    - hosts:
+        - frontend.check-consulting.net
+      secretName: frontend-tls
   rules:
     - host: frontend.check-consulting.net
       http:
