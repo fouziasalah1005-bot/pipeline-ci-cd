@@ -1,6 +1,8 @@
 # ---------- Stage 1 : build (JDK + Maven) ----------
 # Image contenant Maven et le JDK 21 : sert uniquement à compiler, elle ne sera pas dans l'image finale.
-FROM maven:3.9.9-eclipse-temurin-21 AS build
+# --platform=$BUILDPLATFORM : compile sur l'architecture de la machine de build (rapide) ;
+# le jar produit fonctionne ensuite sur amd64 comme sur arm64.
+FROM --platform=$BUILDPLATFORM maven:3.9.9-eclipse-temurin-21 AS build
 
 # Dossier de travail dans le conteneur de build (créé s'il n'existe pas).
 WORKDIR /opt

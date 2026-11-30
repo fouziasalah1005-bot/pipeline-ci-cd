@@ -1,6 +1,8 @@
 # ---------- Stage 1 : build (Node.js) ----------
 # Image Node.js 24 : sert uniquement à compiler l'application Angular, elle ne sera pas dans l'image finale.
-FROM node:24-alpine AS build
+# --platform=$BUILDPLATFORM : compile sur l'architecture de la machine de build (rapide) ;
+# les fichiers HTML/JS produits sont les mêmes pour amd64 et arm64.
+FROM --platform=$BUILDPLATFORM node:24-alpine AS build
 
 # Dossier de travail dans le conteneur de build.
 WORKDIR /app
