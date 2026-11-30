@@ -2,6 +2,6 @@
 // Le navigateur appelle directement chaque backend : ce sont leurs adresses PUBLIQUES sur le cloud.
 export const environment = {
   production: true,
-  productApiUrl: 'https://product-service.check-consulting.net/api/products', // product-service
-  orderApiUrl: 'https://order-service.check-consulting.net/api/orders', // order-service
+  productApiUrl: 'http://product-service.check-consulting.net/api/products', // product-service
+  orderApiUrl: 'http://order-service.check-consulting.net/api/orders', // order-service
 };

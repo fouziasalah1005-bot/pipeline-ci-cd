@@ -1,0 +1,15 @@
+# Adresse interne de la base : postgres:5432
+
+apiVersion: v1                     # Version de l'API Kubernetes qui gère les Services
+kind: Service                      # Type d'objet : donne une adresse réseau stable vers des pods
+metadata:                          # Informations d'identification de l'objet
+  name: postgres                   # Nom du Service = nom DNS dans le namespace : les backends se connectent
+                                   # à "postgres:5432" (jdbc:postgresql://postgres:5432/...)
+  namespace: appfouzia             # Namespace où il est créé
+spec:                              # Ce qu'on veut obtenir
+  clusterIP: None                  # Service "headless" : pas d'IP virtuelle, le nom pointe directement sur le pod.
+                                   # Requis par le StatefulSet (son champ serviceName: postgres)
+  selector:                        # Vers quels pods envoyer le trafic...
+    app: postgres                  # ...ceux qui portent l'étiquette app=postgres (le pod postgres-0)
+  ports:                           # Ports exposés par le Service
+    - port: 5432                   # Port PostgreSQL ; sans targetPort, il est identique côté conteneur

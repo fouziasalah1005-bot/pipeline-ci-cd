@@ -1,0 +1,21 @@
+# Script exécuté au 1er démarrage (disque vide) : crée une base + un utilisateur par backend.
+
+apiVersion: v1                     # Version de l'API Kubernetes qui gère les ConfigMaps
+kind: ConfigMap                    # Type d'objet : stocke des fichiers ou des valeurs NON sensibles
+metadata:                          # Informations d'identification de l'objet
+  name: postgres-init              # Nom du ConfigMap, référencé par le StatefulSet (volume "init")
+  namespace: appfouzia             # Namespace où il est créé
+data:                              # Contenu : chaque clé devient un fichier une fois monté dans le pod
+  init.sh: |                       # Fichier "init.sh" ; "|" = le texte qui suit est gardé tel quel (multi-lignes)
+    # --- À partir d'ici, c'est le script shell (les commentaires sont donc en shell ou en SQL) ---
+    # Monté dans /docker-entrypoint-initdb.d : l'image PostgreSQL l'exécute UNE SEULE FOIS, au 1er démarrage.
+    # Les variables $POSTGRES_USER, $PRODUCT_DB_PASSWORD et $ORDER_DB_PASSWORD viennent du Secret.
+    # psql : client PostgreSQL ; ON_ERROR_STOP=1 : s'arrête à la 1re erreur ; <<-EOSQL ... EOSQL : SQL à exécuter.
+    psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" <<-EOSQL
+      -- Utilisateur et base du product-service (guillemets obligatoires : le nom contient un tiret)
+      CREATE USER "product-user" WITH PASSWORD '$PRODUCT_DB_PASSWORD';
+      CREATE DATABASE productdb OWNER "product-user";
+      -- Utilisateur et base du order-service
+      CREATE USER "order-user" WITH PASSWORD '$ORDER_DB_PASSWORD';
+      CREATE DATABASE orderdb OWNER "order-user";
+    EOSQL

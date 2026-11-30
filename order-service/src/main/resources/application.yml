@@ -35,7 +35,7 @@ springdoc:
 app:
   cors:
     # Adresses du frontend autorisées à appeler l'API depuis le navigateur (séparées par des virgules).
-    # Local : npm start (4200) et conteneur Nginx (80). Cloud : CORS_ALLOWED_ORIGINS=https://frontend.check-consulting.net
+    # Local : npm start (4200) et conteneur Nginx (80). Cloud : CORS_ALLOWED_ORIGINS=http://frontend.check-consulting.net
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:4200,http://localhost}
   product-service:
     # Communication entre microservices. Surchargeable : PRODUCT_SERVICE_URL=http://product-service:8081

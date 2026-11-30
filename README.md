@@ -61,13 +61,14 @@ Les identifiants par défaut sont réservés au développement local (voir `.env
 ## Tests
 
 ```bash
-cd product-service && ./mvnw test
-cd order-service   && ./mvnw test
-cd frontend        && npm test -- --watch=false
+cd product-service && ./mvnw test      # tests unitaires + couverture JaCoCo (seuil 80 %)
+cd product-service && ./mvnw verify    # + tests d'intégration (*IT)
+cd frontend        && npm run test:unit
+cd frontend        && npm run test:integration
 ```
 
-Les tests d'intégration (`*ApplicationTests`, `*RepositoryTest`) démarrent un PostgreSQL éphémère
-via **Testcontainers** : Docker doit être lancé. Sans Docker, ils sont ignorés et les tests unitaires s'exécutent.
+Les tests d'intégration backend (`*IT`) démarrent un PostgreSQL éphémère via **Testcontainers** :
+Docker doit être lancé. Sans Docker, ils sont ignorés.
 
 ## Architecture des microservices
 
@@ -89,6 +90,34 @@ src/main/resources/
 ├── application.yml
 └── db/migration/ scripts Flyway V1__..., V2__...
 ```
+
+## Déploiement Kubernetes
+
+Manifestes dans `k8s/` (un dossier par composant), namespace `appfouzia`.
+PostgreSQL est partagé par les deux backends : une base et un utilisateur par service.
+
+```powershell
+# 1. Secret des mots de passe PostgreSQL (une seule fois, jamais dans Git)
+kubectl create secret generic postgres-credentials -n appfouzia `
+  --from-literal=POSTGRES_PASSWORD=<mot-de-passe-admin> `
+  --from-literal=PRODUCT_DB_PASSWORD=<mot-de-passe-product> `
+  --from-literal=ORDER_DB_PASSWORD=<mot-de-passe-order>
+
+# 2. PostgreSQL, puis attendre que postgres-0 soit Running
+kubectl apply -f k8s/postgres/
+kubectl get pods -n appfouzia -w
+
+# 3. Les applications
+kubectl apply -f k8s/product-service/ -f k8s/order-service/ -f k8s/frontend/
+```
+
+| Clé du secret         | Utilisée par                                                  |
+|-----------------------|---------------------------------------------------------------|
+| `POSTGRES_PASSWORD`   | superutilisateur `postgres`                                   |
+| `PRODUCT_DB_PASSWORD` | utilisateur `product-user` (base `productdb`) et product-service |
+| `ORDER_DB_PASSWORD`   | utilisateur `order-user` (base `orderdb`) et order-service     |
+
+Éviter `'`, `"` et `$` dans les mots de passe (ils sont insérés dans le script SQL d'initialisation).
 
 ## URLs utiles
 

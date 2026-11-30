@@ -1,0 +1,56 @@
+# PostgreSQL partagé par product-service et order-service (2 bases, 2 utilisateurs).
+# 1 réplica avec un disque persistant (EBS) qui survit aux redémarrages.
+
+apiVersion: apps/v1                # Version de l'API Kubernetes qui gère les StatefulSets
+kind: StatefulSet                  # Type d'objet : comme un Deployment, mais pour une application avec des données
+                                   # (nom de pod stable "postgres-0" + disque attaché qui le suit)
+metadata:                          # Informations d'identification de l'objet
+  name: postgres                   # Nom du StatefulSet ; le pod s'appellera postgres-0
+  namespace: appfouzia             # Namespace où il est créé
+spec:                              # Ce qu'on veut obtenir (l'état souhaité)
+  serviceName: postgres            # Service "headless" (service.yaml) qui donne au pod son adresse réseau stable
+  replicas: 1                      # Un seul pod PostgreSQL
+  selector:                        # Comment le StatefulSet reconnaît SES pods...
+    matchLabels:
+      app: postgres                # ...ceux qui portent l'étiquette app=postgres
+  template:                        # Modèle du pod à créer
+    metadata:
+      labels:
+        app: postgres              # Étiquette posée sur le pod (doit correspondre au selector et au Service)
+    spec:                          # Contenu du pod
+      containers:                  # Liste des conteneurs du pod (ici un seul)
+        - name: postgres           # Nom du conteneur dans le pod
+          image: postgres:17-alpine          # Image Docker officielle PostgreSQL 17 (même version qu'en local)
+          ports:
+            - containerPort: 5432            # Port sur lequel PostgreSQL écoute dans le conteneur
+          env:                               # Variables d'environnement écrites en clair
+            - name: POSTGRES_USER            # Nom du superutilisateur créé au premier démarrage
+              value: postgres
+            - name: PGDATA                   # Dossier où PostgreSQL range ses fichiers de données
+              value: /var/lib/postgresql/data/pgdata   # sous-dossier obligatoire : la racine d'un disque EBS
+                                                       # contient "lost+found", que PostgreSQL refuse
+          envFrom:                           # Variables d'environnement importées en bloc...
+            - secretRef:
+                name: postgres-credentials   # ...depuis le Secret : POSTGRES_PASSWORD, PRODUCT_DB_PASSWORD,
+                                             # ORDER_DB_PASSWORD (aussi lues par le script d'initialisation)
+          volumeMounts:                      # Où brancher les volumes dans le conteneur
+            - name: data                     # Le disque persistant (défini dans volumeClaimTemplates)...
+              mountPath: /var/lib/postgresql/data      # ...monté là où PostgreSQL stocke ses données
+            - name: init                     # Le ConfigMap du script d'initialisation...
+              mountPath: /docker-entrypoint-initdb.d   # ...monté dans le dossier que l'image exécute
+                                                       # au 1er démarrage (crée productdb et orderdb)
+          readinessProbe:                    # Test "prêt ?" : tant qu'il échoue, le pod ne reçoit pas de trafic
+            exec:                            # Le test consiste à lancer une commande dans le conteneur...
+              command: ["pg_isready", "-U", "postgres"]  # ...qui réussit quand PostgreSQL accepte les connexions
+      volumes:                               # Volumes disponibles pour le pod
+        - name: init                         # Volume nommé "init"...
+          configMap:
+            name: postgres-init              # ...dont le contenu vient du ConfigMap (configmap.yaml) : init.sh
+  volumeClaimTemplates:                      # Modèle de demande de disque : Kubernetes crée un disque PAR pod
+    - metadata:
+        name: data                           # Nom du volume (le PVC créé s'appellera data-postgres-0)
+      spec:
+        accessModes: ["ReadWriteOnce"]       # Disque monté en lecture/écriture par un seul nœud à la fois
+        resources:
+          requests:
+            storage: 2Gi                     # Taille demandée : 2 Go (disque AWS EBS, classe par défaut du cluster)
