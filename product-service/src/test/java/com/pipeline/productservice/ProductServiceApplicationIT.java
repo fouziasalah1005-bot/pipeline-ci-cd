@@ -14,7 +14,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
 @Testcontainers(disabledWithoutDocker = true)
-class ProductServiceApplicationTests {
+class ProductServiceApplicationIT {
 
     @Test
     void contextLoads() {

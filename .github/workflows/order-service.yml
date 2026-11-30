@@ -1,0 +1,50 @@
+# Pipeline order-service : build puis push de l'image Docker.
+name: order-service CI/CD
+
+# Se lance uniquement si order-service/ ou ce fichier change.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'order-service/**'
+      - '.github/workflows/order-service.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'order-service/**'
+      - '.github/workflows/order-service.yml'
+
+# Jeton GitHub en lecture seule.
+permissions:
+  contents: read
+
+# Annule l'exécution précédente sur la même branche.
+concurrency:
+  group: order-service-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOCKERHUB_USERNAME: fouziasalah
+  # Image taguée avec le SHA du commit (version unique et traçable).
+  IMAGE: fouziasalah/order-service:${{ github.sha }}
+
+jobs:
+  build-push-image:
+    name: Build & Push Docker Image
+    runs-on: ubuntu-latest
+    steps:
+      # Récupère le code du dépôt.
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # Construit l'image à partir de order-service/Dockerfile.
+      - name: Construire l'image
+        run: docker build -t ${{ env.IMAGE }} order-service
+
+      # Connexion à Docker Hub avec le secret DOCKERHUB_TOKEN (jamais affiché dans les logs).
+      - name: Connexion à Docker Hub
+        run: echo "${{ secrets.DOCKERHUB_TOKEN }}" | docker login -u ${{ env.DOCKERHUB_USERNAME }} --password-stdin
+
+      # Publie l'image sur Docker Hub.
+      - name: Publier l'image
+        run: docker push ${{ env.IMAGE }}

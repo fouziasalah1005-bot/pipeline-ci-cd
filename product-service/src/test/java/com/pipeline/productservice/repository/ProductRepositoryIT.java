@@ -19,7 +19,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @DataJpaTest
 @Import(TestcontainersConfiguration.class)
 @Testcontainers(disabledWithoutDocker = true)
-class ProductRepositoryTest {
+class ProductRepositoryIT {
 
     @Autowired
     private ProductRepository productRepository;

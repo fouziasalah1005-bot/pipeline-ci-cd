@@ -1,8 +1,7 @@
-// Configuration de PRODUCTION (utilisée par `ng build`).
-// En production, le front et les API seront servis derrière le même domaine
-// (reverse proxy), donc on utilise des chemins relatifs.
+// Configuration de PRODUCTION (utilisée par `ng build`, donc par l'image Docker).
+// Le navigateur appelle directement chaque backend : ce sont leurs adresses PUBLIQUES sur le cloud.
 export const environment = {
   production: true,
-  productApiUrl: '/api/products',
-  orderApiUrl: '/api/orders',
+  productApiUrl: 'https://product-service.check-consulting.net/api/products', // product-service
+  orderApiUrl: 'https://order-service.check-consulting.net/api/orders', // order-service
 };
