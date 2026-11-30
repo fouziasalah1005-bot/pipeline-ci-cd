@@ -1,0 +1,43 @@
+server:
+  port: 8082 # le frontend appelle http://localhost:8082/api/orders
+
+spring:
+  application:
+    name: order-service
+  datasource:
+    # Base PostgreSQL dédiée (conteneur "order-db", port 5433) : chaque microservice possède SES données.
+    url: ${DB_URL:jdbc:postgresql://localhost:5433/orderdb}
+    username: ${DB_USERNAME:order}
+    password: ${DB_PASSWORD:order}
+    hikari:
+      maximum-pool-size: 10
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+
+app:
+  cors:
+    allowed-origins:
+      - http://localhost:4200
+  product-service:
+    # Communication entre microservices. Surchargeable : PRODUCT_SERVICE_URL=http://product-service:8081
+    url: ${PRODUCT_SERVICE_URL:http://localhost:8081}
+    connect-timeout: 2s
+    read-timeout: 5s

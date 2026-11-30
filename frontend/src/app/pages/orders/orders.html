@@ -1,0 +1,70 @@
+<h2>Commandes <small>order-service · port 8082</small></h2>
+
+@if (error()) {
+  <p class="error">{{ error() }}</p>
+}
+
+<form class="card" [formGroup]="form" (ngSubmit)="save()">
+  <h3>Nouvelle commande</h3>
+  <div class="grid">
+    <label>
+      Produit
+      <select formControlName="productId">
+        <option [value]="0" disabled>— choisir un produit —</option>
+        @for (p of products(); track p.id) {
+          <option [value]="p.id">{{ p.name }} ({{ p.price | currency: 'EUR' }})</option>
+        }
+      </select>
+    </label>
+    <label>Quantité <input type="number" min="1" formControlName="quantity" /></label>
+  </div>
+  @if (products().length === 0) {
+    <p class="hint">Aucun produit chargé : le product-service est-il démarré ?</p>
+  }
+  <div class="actions">
+    <button type="submit" [disabled]="form.invalid">Commander</button>
+  </div>
+</form>
+
+<div class="toolbar">
+  <button type="button" class="secondary" (click)="refresh()">Rafraîchir</button>
+</div>
+
+@if (loading()) {
+  <p>Chargement…</p>
+} @else {
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Produit</th>
+        <th>Quantité</th>
+        <th>Prix unitaire</th>
+        <th>Total</th>
+        <th>Statut</th>
+        <th>Date</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (o of orders(); track o.id) {
+        <tr>
+          <td>{{ o.id }}</td>
+          <td>{{ productNames().get(o.productId) ?? 'Produit #' + o.productId }}</td>
+          <td>{{ o.quantity }}</td>
+          <td>{{ o.unitPrice | currency: 'EUR' }}</td>
+          <td>{{ o.totalPrice | currency: 'EUR' }}</td>
+          <td><span class="badge">{{ o.status }}</span></td>
+          <td>{{ o.createdAt | date: 'short' }}</td>
+          <td class="row-actions">
+            <button type="button" class="danger" (click)="remove(o.id)">Supprimer</button>
+          </td>
+        </tr>
+      } @empty {
+        <tr>
+          <td colspan="8" class="empty">Aucune commande.</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+}

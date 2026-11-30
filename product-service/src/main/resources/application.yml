@@ -1,0 +1,40 @@
+server:
+  port: 8081 # le frontend appelle http://localhost:8081/api/products
+  shutdown: graceful # termine les requêtes en cours avant d'arrêter (utile en conteneur)
+
+spring:
+  application:
+    name: product-service
+  datasource:
+    # Valeurs par défaut = conteneur "product-db" du docker-compose.yml (racine du monorepo).
+    # Surchargées en CI / Docker / prod par les variables d'environnement DB_URL, DB_USERNAME, DB_PASSWORD.
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/productdb}
+    username: ${DB_USERNAME:product}
+    password: ${DB_PASSWORD:product}
+    hikari:
+      maximum-pool-size: 10
+  jpa:
+    hibernate:
+      ddl-auto: validate # Hibernate VÉRIFIE que les entités correspondent au schéma, sans jamais le modifier
+    open-in-view: false
+  flyway:
+    enabled: true # applique src/main/resources/db/migration/V*.sql au démarrage
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info # http://localhost:8081/actuator/health (inclut l'état de la base)
+  endpoint:
+    health:
+      probes:
+        enabled: true # /actuator/health/liveness et /readiness (Docker, Kubernetes)
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+
+app:
+  cors:
+    allowed-origins:
+      - http://localhost:4200 # le frontend Angular

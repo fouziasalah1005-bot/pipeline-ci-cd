@@ -1,0 +1,52 @@
+# Infrastructure locale de développement : une base PostgreSQL PAR microservice (database-per-service).
+#
+#   docker compose up -d      -> démarre les deux bases en arrière-plan
+#   docker compose ps         -> état (doit afficher "healthy")
+#   docker compose down       -> arrête (les données sont conservées dans les volumes)
+#   docker compose down -v    -> arrête ET supprime les données
+#
+# Les identifiants par défaut sont réservés au développement local. Ils peuvent être surchargés
+# par des variables d'environnement ou un fichier .env (voir .env.example), jamais commité.
+
+name: pipeline-ci-cd
+
+services:
+  product-db:
+    image: postgres:17-alpine
+    container_name: product-db
+    environment:
+      POSTGRES_DB: productdb
+      POSTGRES_USER: ${PRODUCT_DB_USER:-product}
+      POSTGRES_PASSWORD: ${PRODUCT_DB_PASSWORD:-product}
+    ports:
+      - "5432:5432" # product-service -> jdbc:postgresql://localhost:5432/productdb
+    volumes:
+      - product-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  order-db:
+    image: postgres:17-alpine
+    container_name: order-db
+    environment:
+      POSTGRES_DB: orderdb
+      POSTGRES_USER: ${ORDER_DB_USER:-order}
+      POSTGRES_PASSWORD: ${ORDER_DB_PASSWORD:-order}
+    ports:
+      - "5433:5432" # order-service -> jdbc:postgresql://localhost:5433/orderdb
+    volumes:
+      - order-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  product-db-data:
+  order-db-data:
