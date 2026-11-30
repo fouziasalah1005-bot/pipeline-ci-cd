@@ -1,18 +1,21 @@
-# Pipeline product-service : build puis push de l'image Docker.
-name: product-service CI/CD
+# CI product-service : build et push de l'image Docker sur Docker Hub.
+# Le déploiement est fait par product-service-cd.yml, au merge de la pull request dans main.
+name: product-service CI
 
-# Se lance uniquement si product-service/ ou ce fichier change.
+# Se lance sur chaque pull request vers main (et sur main) qui touche product-service/ ou ses manifestes.
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'product-service/**'
-      - '.github/workflows/product-service.yml'
   pull_request:
     branches: [main]
     paths:
       - 'product-service/**'
-      - '.github/workflows/product-service.yml'
+      - 'k8s/product-service/**'
+      - '.github/workflows/product-service-ci.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'product-service/**'
+      - 'k8s/product-service/**'
+      - '.github/workflows/product-service-ci.yml'
 
 # Jeton GitHub en lecture seule.
 permissions:
@@ -20,22 +23,25 @@ permissions:
 
 # Annule l'exécution précédente sur la même branche.
 concurrency:
-  group: product-service-${{ github.ref }}
+  group: product-service-ci-${{ github.ref }}
   cancel-in-progress: true
 
 env:
   DOCKERHUB_USERNAME: fouziasalah
-  # Image taguée avec le SHA du commit (version unique et traçable).
-  IMAGE: fouziasalah/product-service:${{ github.sha }}
+  # Tag = SHA du dernier commit de la PR (ou du commit sur main).
+  # C'est ce tag que la CD déploiera au merge de la PR.
+  IMAGE: fouziasalah/product-service:${{ github.event.pull_request.head.sha || github.sha }}
 
 jobs:
   build-push-image:
     name: Build & Push Docker Image
     runs-on: ubuntu-latest
     steps:
-      # Récupère le code du dépôt.
+      # Récupère le code du dernier commit de la PR (ou de main).
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       # Construit l'image à partir de product-service/Dockerfile.
       - name: Construire l'image

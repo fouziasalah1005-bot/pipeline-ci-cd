@@ -1,0 +1,19 @@
+# Expose product-service sur Internet : http://product-service.check-consulting.net (via Traefik).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: product-service
+  namespace: appfouzia
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: product-service.check-consulting.net
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: product-service
+                port:
+                  number: 8081

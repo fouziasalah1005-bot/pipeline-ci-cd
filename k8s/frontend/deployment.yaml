@@ -1,0 +1,21 @@
+# Lance et maintient le conteneur frontend (image publiée sur Docker Hub par la pipeline).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: appfouzia
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: frontend
+  template:
+    metadata:
+      labels:
+        app: frontend
+    spec:
+      containers:
+        - name: frontend
+          image: fouziasalah/frontend:d4550af314a4dc06622cf4491167f764e85d02ba
+          ports:
+            - containerPort: 80

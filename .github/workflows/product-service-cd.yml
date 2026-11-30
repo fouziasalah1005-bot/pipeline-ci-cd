@@ -1,0 +1,63 @@
+# CD product-service : déploie l'image sur Kubernetes (AWS EKS, namespace appfouzia).
+# Se déclenche UNIQUEMENT au merge d'une pull request dans main.
+name: product-service CD
+
+on:
+  pull_request:
+    types: [closed]            # PR fermée (mergée ou abandonnée : le "if" du job filtre)
+    branches: [main]
+    paths:
+      - 'product-service/**'
+      - 'k8s/product-service/**'
+
+# Jeton GitHub en lecture seule.
+permissions:
+  contents: read
+
+# Un seul déploiement à la fois ; on n'interrompt pas un déploiement en cours.
+concurrency:
+  group: product-service-cd
+  cancel-in-progress: false
+
+env:
+  # Image publiée par la CI pour le dernier commit de la PR.
+  IMAGE: fouziasalah/product-service:${{ github.event.pull_request.head.sha }}
+  AWS_REGION: eu-west-3
+  EKS_CLUSTER: eks-team-eks-business-analyst-formation-dev
+  K8S_NAMESPACE: appfouzia
+
+jobs:
+  deploy:
+    name: Deploy Kubernetes
+    # Uniquement si la PR a été mergée (pas simplement fermée).
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    steps:
+      # Récupère les manifestes k8s/product-service/ de main après le merge.
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # Connexion à AWS avec les secrets AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY.
+      - name: Connexion à AWS
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      # Génère le kubeconfig du cluster EKS (kubectl et aws sont déjà installés sur la machine GitHub).
+      - name: Configurer kubectl
+        run: aws eks update-kubeconfig --name ${{ env.EKS_CLUSTER }} --region ${{ env.AWS_REGION }}
+
+      # Remplace le tag de l'image dans le manifeste par celui de la PR mergée.
+      - name: Mettre à jour le tag de l'image
+        run: |
+          sed -i "s|image: fouziasalah/product-service:.*|image: ${{ env.IMAGE }}|" k8s/product-service/deployment.yaml
+
+      # Crée ou met à jour Deployment, Service et Ingress du service.
+      - name: Appliquer les manifestes
+        run: kubectl apply -n ${{ env.K8S_NAMESPACE }} -f k8s/product-service/
+
+      # Attend la fin du déploiement : le workflow échoue si les nouveaux pods ne démarrent pas.
+      - name: Vérifier le déploiement
+        run: kubectl rollout status deployment/product-service -n ${{ env.K8S_NAMESPACE }} --timeout=300s

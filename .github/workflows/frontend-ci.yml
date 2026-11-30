@@ -1,18 +1,21 @@
-# Pipeline frontend : build puis push de l'image Docker.
-name: frontend CI/CD
+# CI frontend : build et push de l'image Docker sur Docker Hub.
+# Le déploiement est fait par frontend-cd.yml, au merge de la pull request dans main.
+name: frontend CI
 
-# Se lance uniquement si frontend/ ou ce fichier change.
+# Se lance sur chaque pull request vers main (et sur main) qui touche frontend/ ou ses manifestes.
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'frontend/**'
-      - '.github/workflows/frontend.yml'
   pull_request:
     branches: [main]
     paths:
       - 'frontend/**'
-      - '.github/workflows/frontend.yml'
+      - 'k8s/frontend/**'
+      - '.github/workflows/frontend-ci.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'frontend/**'
+      - 'k8s/frontend/**'
+      - '.github/workflows/frontend-ci.yml'
 
 # Jeton GitHub en lecture seule.
 permissions:
@@ -20,22 +23,25 @@ permissions:
 
 # Annule l'exécution précédente sur la même branche.
 concurrency:
-  group: frontend-${{ github.ref }}
+  group: frontend-ci-${{ github.ref }}
   cancel-in-progress: true
 
 env:
   DOCKERHUB_USERNAME: fouziasalah
-  # Image taguée avec le SHA du commit (version unique et traçable).
-  IMAGE: fouziasalah/frontend:${{ github.sha }}
+  # Tag = SHA du dernier commit de la PR (ou du commit sur main).
+  # C'est ce tag que la CD déploiera au merge de la PR.
+  IMAGE: fouziasalah/frontend:${{ github.event.pull_request.head.sha || github.sha }}
 
 jobs:
   build-push-image:
     name: Build & Push Docker Image
     runs-on: ubuntu-latest
     steps:
-      # Récupère le code du dépôt.
+      # Récupère le code du dernier commit de la PR (ou de main).
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       # Construit l'image à partir de frontend/Dockerfile.
       - name: Construire l'image

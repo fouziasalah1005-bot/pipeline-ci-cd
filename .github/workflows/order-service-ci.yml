@@ -1,18 +1,21 @@
-# Pipeline order-service : build puis push de l'image Docker.
-name: order-service CI/CD
+# CI order-service : build et push de l'image Docker sur Docker Hub.
+# Le déploiement est fait par order-service-cd.yml, au merge de la pull request dans main.
+name: order-service CI
 
-# Se lance uniquement si order-service/ ou ce fichier change.
+# Se lance sur chaque pull request vers main (et sur main) qui touche order-service/ ou ses manifestes.
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'order-service/**'
-      - '.github/workflows/order-service.yml'
   pull_request:
     branches: [main]
     paths:
       - 'order-service/**'
-      - '.github/workflows/order-service.yml'
+      - 'k8s/order-service/**'
+      - '.github/workflows/order-service-ci.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'order-service/**'
+      - 'k8s/order-service/**'
+      - '.github/workflows/order-service-ci.yml'
 
 # Jeton GitHub en lecture seule.
 permissions:
@@ -20,22 +23,25 @@ permissions:
 
 # Annule l'exécution précédente sur la même branche.
 concurrency:
-  group: order-service-${{ github.ref }}
+  group: order-service-ci-${{ github.ref }}
   cancel-in-progress: true
 
 env:
   DOCKERHUB_USERNAME: fouziasalah
-  # Image taguée avec le SHA du commit (version unique et traçable).
-  IMAGE: fouziasalah/order-service:${{ github.sha }}
+  # Tag = SHA du dernier commit de la PR (ou du commit sur main).
+  # C'est ce tag que la CD déploiera au merge de la PR.
+  IMAGE: fouziasalah/order-service:${{ github.event.pull_request.head.sha || github.sha }}
 
 jobs:
   build-push-image:
     name: Build & Push Docker Image
     runs-on: ubuntu-latest
     steps:
-      # Récupère le code du dépôt.
+      # Récupère le code du dernier commit de la PR (ou de main).
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       # Construit l'image à partir de order-service/Dockerfile.
       - name: Construire l'image
