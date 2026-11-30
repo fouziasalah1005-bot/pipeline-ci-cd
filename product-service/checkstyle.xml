@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<!DOCTYPE module PUBLIC "-//Checkstyle//DTD Checkstyle Configuration 1.3//EN"
+        "https://checkstyle.org/dtds/configuration_1_3.dtd">
+<!-- Règles de lint Java : peu nombreuses, chacune évite un vrai défaut. Lancé par : ./mvnw checkstyle:check -->
+<module name="Checker">
+    <module name="FileTabCharacter"/>        <!-- pas de tabulations (indentation homogène) -->
+    <module name="NewlineAtEndOfFile"/>      <!-- fichier terminé par un retour à la ligne -->
+    <module name="TreeWalker">
+        <module name="AvoidStarImport"/>     <!-- pas de "import x.*" : dépendances explicites -->
+        <module name="UnusedImports"/>       <!-- pas d'import inutilisé -->
+        <module name="RedundantImport"/>     <!-- pas d'import en double -->
+        <module name="NeedBraces"/>          <!-- accolades obligatoires sur if / for / while -->
+        <module name="EmptyStatement"/>      <!-- pas de ";" seul (souvent un bug) -->
+        <module name="EqualsHashCode"/>      <!-- equals() redéfini => hashCode() aussi -->
+        <module name="OneStatementPerLine"/> <!-- une instruction par ligne -->
+        <module name="ModifierOrder"/>       <!-- ordre standard : public static final... -->
+        <module name="UpperEll"/>            <!-- 10L et non 10l (confusion avec 1) -->
+    </module>
+</module>

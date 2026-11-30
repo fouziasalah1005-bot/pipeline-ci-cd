@@ -2,7 +2,8 @@
   "$schema": "./node_modules/@angular/cli/lib/config/schema.json",
   "version": 1,
   "cli": {
-    "packageManager": "npm"
+    "packageManager": "npm",
+    "schematicCollections": ["angular-eslint"]
   },
   "newProjectRoot": "projects",
   "projects": {
@@ -17,9 +18,7 @@
           "builder": "@angular/build:application",
           "options": {
             "browser": "src/main.ts",
-            "polyfills": [
-              "zone.js"
-            ],
+            "polyfills": ["zone.js"],
             "tsConfig": "tsconfig.app.json",
             "assets": [
               {
@@ -27,9 +26,7 @@
                 "input": "public"
               }
             ],
-            "styles": [
-              "src/styles.css"
-            ]
+            "styles": ["src/styles.css"]
           },
           "configurations": {
             "production": {
@@ -76,23 +73,23 @@
         "test": {
           "builder": "@angular/build:unit-test",
           "options": {
-            "coverageInclude": [
-              "src/app/**/*.ts"
-            ],
+            "coverageInclude": ["src/app/**/*.ts"],
             "coverageExclude": [
               "src/app/**/*.spec.ts",
               "src/app/app.config.ts",
               "src/app/app.routes.ts"
             ],
-            "coverageReporters": [
-              "html",
-              "text-summary",
-              "lcov"
-            ],
+            "coverageReporters": ["html", "text-summary", "lcov"],
             "coverageThresholds": {
               "lines": 80,
               "statements": 80
             }
+          }
+        },
+        "lint": {
+          "builder": "@angular-eslint/builder:lint",
+          "options": {
+            "lintFilePatterns": ["src/**/*.ts", "src/**/*.html"]
           }
         }
       }

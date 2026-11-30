@@ -58,14 +58,18 @@ Valeurs par défaut adaptées au `docker-compose.yml`, surchargeables par variab
 
 Les identifiants par défaut sont réservés au développement local (voir `.env.example`).
 
-## Tests
+## Qualité et tests
 
-```bash
-cd product-service && ./mvnw test      # tests unitaires + couverture JaCoCo (seuil 80 %)
-cd product-service && ./mvnw verify    # + tests d'intégration (*IT)
-cd frontend        && npm run test:unit
-cd frontend        && npm run test:integration
-```
+Les mêmes commandes que la CI (`.github/workflows/<service>-ci.yml`) :
+
+| Étape | Backend (dans `product-service/` ou `order-service/`) | Frontend (dans `frontend/`) |
+|-------|------------------------------------------------------|-----------------------------|
+| Lint | `./mvnw checkstyle:check` (règles : `checkstyle.xml`) | `npm run lint` (ESLint) |
+| Tests unitaires + couverture ≥ 80 % | `./mvnw test` (JaCoCo) | `npm run test:unit` (Vitest) |
+| Tests d'intégration | `./mvnw test-compile failsafe:integration-test failsafe:verify` | `npm run test:integration` |
+
+Secrets : la CI scanne tout l'historique Git avec **gitleaks**. En local :
+`docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact`
 
 Les tests d'intégration backend (`*IT`) démarrent un PostgreSQL éphémère via **Testcontainers** :
 Docker doit être lancé. Sans Docker, ils sont ignorés.
