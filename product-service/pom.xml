@@ -125,6 +125,27 @@
 					</execution>
 				</executions>
 			</plugin>
+			<!-- Lint Java (règles dans checkstyle.xml) : ./mvnw checkstyle:check -->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-checkstyle-plugin</artifactId>
+				<version>3.6.0</version>
+				<configuration>
+					<configLocation>checkstyle.xml</configLocation>
+					<includeTestSourceDirectory>true</includeTestSourceDirectory>
+					<consoleOutput>true</consoleOutput>
+					<failOnViolation>true</failOnViolation>
+					<violationSeverity>warning</violationSeverity>
+				</configuration>
+				<dependencies>
+					<!-- Version récente de Checkstyle (compatible Java 21 : records, text blocks) -->
+					<dependency>
+						<groupId>com.puppycrawl.tools</groupId>
+						<artifactId>checkstyle</artifactId>
+						<version>14.5.0</version>
+					</dependency>
+				</dependencies>
+			</plugin>
 			<!-- Tests UNITAIRES (*Test.java) : phase "test" (mvn test).
 			     @{argLine} conserve l agent JaCoCo (couverture) ; on y ajoute l agent Mockito (requis par les JDK récents). -->
 			<plugin>

@@ -1,8 +1,13 @@
-# CI frontend : build et push de l'image Docker sur Docker Hub.
+# CI frontend : sécurité, qualité et tests, puis build et push de l'image Docker.
+#
+#   gitleaks ─┐
+#             ├─▶ tests unitaires ─▶ tests d'intégration ─▶ build & push
+#   lint ─────┘
+#
 # Le déploiement est fait par frontend-cd.yml, au merge de la pull request dans main.
 name: frontend CI
 
-# Se lance sur chaque pull request vers main (et sur main) qui touche frontend/ ou ses manifestes.
+# Se lance sur chaque pull request vers main (et sur main) qui touche frontend/, ses manifestes ou ce fichier.
 on:
   pull_request:
     branches: [main]
@@ -17,37 +22,157 @@ on:
       - 'k8s/frontend/**'
       - '.github/workflows/frontend-ci.yml'
 
-# Jeton GitHub en lecture seule.
+# Jeton GitHub en lecture seule (principe du moindre privilège).
 permissions:
   contents: read
 
-# Annule l'exécution précédente sur la même branche.
+# Un nouveau commit sur la même branche annule l'exécution précédente, devenue inutile.
 concurrency:
   group: frontend-ci-${{ github.ref }}
   cancel-in-progress: true
 
 env:
+  # Commit testé : dernier commit de la PR (sur une PR, github.sha est un commit de fusion temporaire).
+  REF: ${{ github.event.pull_request.head.sha || github.sha }}
   DOCKERHUB_USERNAME: fouziasalah
-  # Tag = SHA du dernier commit de la PR (ou du commit sur main).
-  # C'est ce tag que la CD déploiera au merge de la PR.
+  # Image taguée avec ce commit : c'est elle que la CD déploiera au merge.
   IMAGE: fouziasalah/frontend:${{ github.event.pull_request.head.sha || github.sha }}
 
 jobs:
-  build-push-image:
-    name: Build & Push Docker Image
+  # 1a. Recherche de secrets (mots de passe, jetons, clés) dans tout l'historique Git.
+  gitleaks:
+    name: Secrets (gitleaks)
     runs-on: ubuntu-latest
     steps:
-      # Récupère le code du dernier commit de la PR (ou de main).
+      # fetch-depth: 0 = tout l'historique, pour trouver aussi un secret commité puis supprimé.
       - name: Checkout
         uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ env.REF }}
+          fetch-depth: 0
+
+      # Échoue (code 1) si un secret est trouvé ; --redact masque sa valeur dans les logs.
+      - name: Scanner les secrets
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact --no-banner -v
+
+  # 1b. Lint : style et erreurs courantes, en parallèle de gitleaks.
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      # Récupère le code du commit testé (dernier commit de la PR, ou commit sur main).
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ env.REF }}
+
+      # Installe Node.js 24 et met en cache les paquets npm (réutilisés tant que package-lock.json ne change pas).
+      - name: Installer Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      # Installe les versions exactes du package-lock.json.
+      - name: Installer les dépendances
+        run: npm ci
+
+      # Lint TypeScript + templates HTML (ESLint, règles Angular et accessibilité).
+      - name: Lint
+        run: npm run lint
+
+  # 2. Tests unitaires : seulement si gitleaks ET lint ont réussi.
+  unit-tests:
+    name: Tests unitaires
+    needs: [gitleaks, lint]
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      # Récupère le code du commit testé (dernier commit de la PR, ou commit sur main).
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ env.REF }}
+
+      # Installe Node.js 24 et met en cache les paquets npm (réutilisés tant que package-lock.json ne change pas).
+      - name: Installer Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      # Installe les versions exactes du package-lock.json.
+      - name: Installer les dépendances
+        run: npm ci
+
+      # Tests unitaires Vitest + couverture : échec si moins de 80 % des lignes sont couvertes.
+      - name: Tests unitaires
+        run: npm run test:unit
+
+      # Rapport de couverture HTML, téléchargeable depuis la page de l'exécution (même en cas d'échec).
+      - name: Publier le rapport de couverture
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: frontend-coverage
+          path: frontend/coverage/frontend/
+          retention-days: 7
+
+  # 3. Tests d'intégration : seulement si les tests unitaires ont réussi.
+  integration-tests:
+    name: Tests d'intégration
+    needs: unit-tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      # Récupère le code du commit testé (dernier commit de la PR, ou commit sur main).
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ env.REF }}
+
+      # Installe Node.js 24 et met en cache les paquets npm (réutilisés tant que package-lock.json ne change pas).
+      - name: Installer Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      # Installe les versions exactes du package-lock.json.
+      - name: Installer les dépendances
+        run: npm ci
+
+      # Tests d'intégration : chaque page avec ses vrais services, seul le réseau HTTP est simulé.
+      - name: Tests d'intégration
+        run: npm run test:integration
+
+  # 4. Build et push de l'image : seulement si TOUT ce qui précède a réussi.
+  build-push-image:
+    name: Build & Push Docker Image
+    needs: integration-tests
+    runs-on: ubuntu-latest
+    steps:
+      # Récupère le code du commit testé (dernier commit de la PR, ou commit sur main).
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ env.REF }}
 
       # Émulateur QEMU : permet de produire une image arm64 sur une machine GitHub amd64.
       - name: Installer QEMU
         uses: docker/setup-qemu-action@v4
 
-      # Buildx : le constructeur Docker capable de produire plusieurs architectures à la fois.
+      # Buildx : constructeur Docker capable de produire plusieurs architectures à la fois.
       - name: Installer Docker Buildx
         uses: docker/setup-buildx-action@v4
 
@@ -55,7 +180,6 @@ jobs:
       - name: Connexion à Docker Hub
         run: echo "${{ secrets.DOCKERHUB_TOKEN }}" | docker login -u ${{ env.DOCKERHUB_USERNAME }} --password-stdin
 
-      # Construit l'image pour amd64 ET arm64 (les nœuds du cluster EKS sont en arm64)
-      # et publie les deux sous le même tag : chaque machine télécharge la version de son processeur.
+      # Image amd64 + arm64 (nœuds EKS en arm64), publiée sous un seul tag.
       - name: Construire et publier l'image (amd64 + arm64)
         run: docker buildx build --platform linux/amd64,linux/arm64 -t ${{ env.IMAGE }} --push frontend
